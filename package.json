@@ -1,0 +1,24 @@
+{
+  "name": "deux-api-tester",
+  "version": "1.0.0",
+  "description": "Test and explore the Deux public API: a scripted check of the API, a small web console and a reference client.",
+  "private": true,
+  "license": "MIT",
+  "repository": "github:Deux-Oy/deux-api",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "node src/cli.ts check",
+    "console": "node src/cli.ts console",
+    "mock": "node src/cli.ts mock",
+    "listen": "node src/cli.ts listen",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "^5.9.0"
+  }
+}

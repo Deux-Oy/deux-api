@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deux API tester</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">Deux <span>API tester</span></div>
+      <nav id="nav" aria-label="Sections">
+        <button type="button" data-view="products" aria-current="page">Products</button>
+        <button type="button" data-view="reservations">Reservations</button>
+        <button type="button" data-view="webhooks">Webhooks <span class="count" id="webhook-count" hidden></span></button>
+        <button type="button" data-view="request">Request</button>
+        <button type="button" data-view="check">API check</button>
+      </nav>
+      <dl class="session" id="session"></dl>
+      <button type="button" class="theme" id="theme">Dark theme</button>
+    </aside>
+
+    <main>
+      <section id="view-products" class="view">
+        <header class="view-header">
+          <h1>Products</h1>
+          <p>What a merchant has on sale. <code>GET /v1/products</code></p>
+          <p>Ordered by last change, oldest first. A product you have just reserved or released moves to the end.</p>
+        </header>
+        <form class="toolbar" id="product-filters">
+          <label>Scope
+            <select name="scope">
+              <option value="current_unsold">On sale now</option>
+              <option value="current_all">On sale now, including sold</option>
+              <option value="upcoming">Upcoming</option>
+            </select>
+          </label>
+          <label>Status
+            <select name="status">
+              <option value="">Any (tagged only when On sale now)</option>
+              <option>initial</option><option>confirmed</option><option>tagged</option><option>sold</option>
+            </select>
+          </label>
+          <label>Reserved
+            <select name="reserved">
+              <option value="">Either</option>
+              <option value="true">Reserved</option>
+              <option value="false">Not reserved</option>
+            </select>
+          </label>
+          <fieldset>
+            <legend>Find by id</legend>
+            <label>Seller
+              <input name="seller_id" type="text" inputmode="numeric" placeholder="35284" size="8">
+            </label>
+            <label>Sales period
+              <input name="sales_period_id" type="text" inputmode="numeric" placeholder="11723" size="8">
+            </label>
+            <label>Store
+              <input name="store_id" type="text" inputmode="numeric" placeholder="1" size="8">
+            </label>
+            <label>Product number
+              <input name="product_number" type="text" placeholder="003037-006208" size="14">
+            </label>
+          </fieldset>
+          <label>Changed since
+            <input name="since" type="text" placeholder="2026-01-31T12:00:00Z" size="20">
+          </label>
+          <label>Limit
+            <input name="limit" type="number" value="25" min="1" max="200">
+          </label>
+          <button type="submit" class="primary">Load</button>
+          <button type="button" id="recent">Changed in the last hour</button>
+        </form>
+        <div class="filters" id="active-filters" role="group" aria-label="Active filters" hidden></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Number</th><th>Product</th><th>Status</th><th class="num">Price</th><th>On sale</th><th>Reservation</th><th></th></tr>
+            </thead>
+            <tbody id="product-rows"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="below-table">
+          <span id="product-summary"></span>
+          <span class="pager">
+            <button type="button" id="product-previous" hidden>Previous page</button>
+            <button type="button" id="product-next" hidden>Next page</button>
+          </span>
+        </div>
+      </section>
+
+      <section id="view-reservations" class="view" hidden>
+        <header class="view-header">
+          <h1>Reservations</h1>
+          <p>Hold a product for a customer. <code>POST /v1/reservations</code></p>
+        </header>
+        <form class="toolbar" id="reserve-form">
+          <label class="grow">Product id
+            <input name="product_id" type="text" required placeholder="UUID, from the product list">
+          </label>
+          <label>Reference
+            <input name="reference" type="text" placeholder="order-1001">
+          </label>
+          <label>Reserved for
+            <input name="reserved_for" type="text" placeholder="Customer's name">
+          </label>
+          <label>Expires in (s)
+            <input name="expires_in" type="number" min="1" max="172800" placeholder="none">
+          </label>
+          <button type="submit" class="primary">Reserve</button>
+        </form>
+        <form class="toolbar" id="reservation-filters">
+          <label>Find by reference
+            <input name="reference" type="text">
+          </label>
+          <label>Status
+            <select name="status">
+              <option value="">Any</option>
+              <option>active</option><option>cancelled</option><option>expired</option><option>fulfilled</option>
+            </select>
+          </label>
+          <button type="submit">Find</button>
+        </form>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Id</th><th>Status</th><th>Product id</th><th>Reference</th><th>Reserved for</th><th>Expires</th><th></th></tr>
+            </thead>
+            <tbody id="reservation-rows"><tr><td colspan="7" class="empty">Nothing loaded yet.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view-webhooks" class="view" hidden>
+        <header class="view-header">
+          <h1>Webhooks</h1>
+          <p>Deliveries received by this machine, newest first, each checked against the endpoint's secret.</p>
+        </header>
+        <div class="notice" id="webhook-setup"></div>
+        <div class="notice warning" id="webhook-misses" hidden></div>
+        <div class="toolbar">
+          <label>Filter
+            <input id="webhook-filter" type="text" placeholder="Event, reservation, reference, product number or event id" size="44" autocomplete="off" spellcheck="false">
+          </label>
+          <span class="muted" id="webhook-filter-count" role="status" aria-live="polite"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="compact">
+            <thead>
+              <tr><th>Received</th><th>Occurred</th><th>Event</th><th>Reservation</th><th>Product</th><th>Change</th><th>Signature</th><th>Event id</th></tr>
+            </thead>
+            <tbody id="webhook-rows"><tr><td colspan="8" class="empty">No deliveries yet.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="below-table"><span></span><button type="button" id="webhook-clear">Clear</button></div>
+      </section>
+
+      <section id="view-request" class="view" hidden>
+        <header class="view-header">
+          <h1>Request</h1>
+          <p>Send any request to the API and read the answer. GET, POST and DELETE to paths under <code>/v1/</code>.</p>
+        </header>
+        <form class="toolbar" id="request-form" novalidate>
+          <label>Method
+            <select name="method">
+              <option>GET</option><option>POST</option><option>DELETE</option>
+            </select>
+          </label>
+          <label class="grow">Path
+            <input name="path" type="text" required placeholder="/v1/products?limit=5" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="grow wide">Body (JSON, for POST)
+            <textarea name="body" rows="5" spellcheck="false" placeholder='{"product_id": "..."}'></textarea>
+          </label>
+          <button type="submit" class="primary">Send</button>
+        </form>
+        <p id="request-result" class="muted" role="status" aria-live="polite"></p>
+        <h2 class="subhead">The API's endpoints</h2>
+        <div class="table-wrap">
+          <table class="compact" id="endpoint-table">
+            <thead>
+              <tr><th>Method</th><th>Path</th><th>What it does</th><th>Parameters or body</th><th>Scope needed</th><th></th></tr>
+            </thead>
+            <tbody id="endpoint-rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="view-check" class="view" hidden>
+        <header class="view-header">
+          <h1>API check</h1>
+          <p>Runs the same checks as <code>npm run check</code> and shows where the API and its documentation disagree.</p>
+        </header>
+        <form class="toolbar" id="check-form">
+          <label class="inline"><input type="checkbox" name="write"> Include the checks that reserve and cancel one product</label>
+          <label id="check-product" hidden>Product to reserve (its id)
+            <input type="text" name="product" class="wide" placeholder="The id of a test product" autocomplete="off" spellcheck="false">
+          </label>
+          <div class="notice warning" id="check-write-warning" aria-live="polite" hidden>
+            <p><strong>Name the product to reserve.</strong> Against a real API the check reserves only a product you name: one of the shop's own test products at <code id="check-write-target">the configured API</code>, not a seller's item. It shows as reserved at the shop's till while the check runs.</p>
+          </div>
+          <button type="submit" class="primary">Run</button>
+        </form>
+        <div id="check-hold" class="notice" aria-live="polite" hidden></div>
+        <div id="check-results" class="check-results"></div>
+      </section>
+    </main>
+
+    <aside class="inspector" aria-label="Request inspector">
+      <header>
+        <h2>Request inspector</h2>
+        <select id="history" aria-label="Recent requests"></select>
+      </header>
+      <div id="exchange" class="exchange"><p class="empty">Every request made from this page is shown here, exactly as it was sent and answered.</p></div>
+    </aside>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
